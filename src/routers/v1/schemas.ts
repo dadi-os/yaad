@@ -2,6 +2,7 @@
 
 import { z, type ZodError, type ZodType } from "zod";
 import { YaadError } from "../../errors.js";
+import { normalizeJoinUrl } from "../../join-url.js";
 import { RSVPS } from "../../types/planner.js";
 
 /** Parse with zod; map failures to `422 invalid_request`. */
@@ -37,9 +38,20 @@ const timeZone = z
   .string()
   .refine((zone) => Intl.supportedValuesOf("timeZone").includes(zone), "time_zone must be an IANA time zone");
 
+/** The https address of a plan's call, unwrapped to the link itself (`normalizeJoinUrl`). */
+export const joinUrl = z.string().transform((raw, ctx) => {
+  const url = normalizeJoinUrl(raw);
+  if (url === null) {
+    ctx.addIssue({ code: "custom", message: "join_url must be an https call link with no credentials" });
+    return z.NEVER;
+  }
+  return url;
+});
+
 /** What a plan's detail carries besides its end, all-day flag. */
 const planOptionalFields = {
   time_zone: timeZone.nullable().optional(),
+  join_url: joinUrl.nullable().optional(),
   rsvp: z.enum(RSVPS).nullable().optional(),
   attended: z.boolean().nullable().optional(),
 };

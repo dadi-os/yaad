@@ -109,6 +109,8 @@ export const planDetail = pgTable(
     allDay: boolean("all_day").notNull().default(false),
     /** IANA zone of the place when it is not the box's, so clients can show its local time. */
     timeZone: text("time_zone"),
+    /** The https address the plan's video call is joined at, when it is held on one; clients show it as a Join button. */
+    joinUrl: text("join_url"),
     /** Whether Ankur is going: yes or no; null while he has not said. */
     rsvp: text("rsvp"),
     /** Whether Ankur was there: true attended, false did not; null while nobody has said. A plan called off is closed, not false. */

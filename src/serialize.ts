@@ -112,6 +112,7 @@ export function toPlanDetail(row: PlanDetailRow): PlanDetail {
     end_at: iso(row.endAt),
     all_day: row.allDay,
     time_zone: row.timeZone,
+    join_url: row.joinUrl,
     rsvp: row.rsvp === null ? null : parseKnown(RSVPS, row.rsvp, "plan rsvp"),
     attended: row.attended,
   };

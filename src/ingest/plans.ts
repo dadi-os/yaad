@@ -72,6 +72,7 @@ export async function spawnPlans(
       endAt: op.end_time === undefined ? null : localInstant(date, op.end_time, zone),
       allDay: false,
       timeZone: op.time_zone ?? null,
+      joinUrl: op.join_url ?? null,
       rsvp: op.rsvp ?? null,
     });
     await insertEdge(tx, { srcId: opts.hubId, dstId: id, type: PLAN_EDGE, properties: {}, confidence: 1, at });
@@ -129,7 +130,7 @@ export async function changePlans(
     }
     return { ids: sessions.map((row) => row.node.id), neighbors };
   }
-  const { body, rsvp, attended, start_time: startTime, end_time: endTime, room } = op.set;
+  const { body, rsvp, attended, start_time: startTime, end_time: endTime, room, join_url: joinUrl } = op.set;
   for (const { node: session, detail } of sessions) {
     const start = session.occurredAt;
     if (start === null) {
@@ -150,6 +151,7 @@ export async function changePlans(
         endAt,
         ...(rsvp !== undefined ? { rsvp } : {}),
         ...(attended !== undefined ? { attended } : {}),
+        ...(joinUrl !== undefined ? { joinUrl } : {}),
       })
       .where(eq(planDetail.nodeId, session.id));
   }

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { EDGE_TYPES } from "../types/edges.js";
 import { RSVPS } from "../types/planner.js";
 import {
+  joinUrl,
   personDetailBody,
   planDetailBody,
   placeDetailBody,
@@ -92,6 +93,7 @@ const spawnPlansOp = z
     start_time: localTime,
     end_time: localTime.optional(),
     time_zone: z.string().min(1).optional(),
+    join_url: joinUrl.optional(),
     rsvp: z.enum(RSVPS).optional(),
     place: z.string().min(1).optional(),
     room: z.string().min(1).optional(),
@@ -107,6 +109,7 @@ const sessionChange = z
     start_time: localTime.optional(),
     end_time: localTime.nullable().optional(),
     room: z.string().min(1).nullable().optional(),
+    join_url: joinUrl.nullable().optional(),
     close: z.literal(true).optional(),
   })
   .strict()
@@ -226,6 +229,7 @@ export const emitOperationsToolSchema = {
                   end_at: nullableString,
                   all_day: { type: "boolean" },
                   time_zone: nullableString,
+                  join_url: nullableString,
                   rsvp: { type: ["string", "null"], enum: [...RSVPS, null] },
                   attended: { type: ["boolean", "null"] },
                 },
@@ -330,6 +334,7 @@ export const emitOperationsToolSchema = {
               start_time: { type: "string" },
               end_time: { type: "string" },
               time_zone: { type: "string" },
+              join_url: { type: "string" },
               rsvp: { type: "string", enum: [...RSVPS] },
               place: { type: "string" },
               room: { type: "string" },
@@ -354,6 +359,7 @@ export const emitOperationsToolSchema = {
                   start_time: { type: "string" },
                   end_time: nullableString,
                   room: nullableString,
+                  join_url: nullableString,
                   close: { const: true },
                 },
               },
@@ -376,6 +382,7 @@ export const emitOperationsToolSchema = {
 } as const;
 
 export {
+  joinUrl,
   personDetailBody,
   planDetailBody,
   placeDetailBody,

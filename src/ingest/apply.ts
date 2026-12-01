@@ -120,6 +120,7 @@ export async function applyOperations(opts: {
             endAt: detail.end_at ? new Date(detail.end_at) : null,
             allDay: detail.all_day ?? false,
             timeZone: detail.time_zone ?? null,
+            joinUrl: detail.join_url ?? null,
             rsvp: detail.rsvp ?? null,
             attended: detail.attended ?? null,
           });
@@ -186,6 +187,7 @@ export async function applyOperations(opts: {
                 ...(detail.end_at !== undefined ? { endAt: detail.end_at ? new Date(detail.end_at) : null } : {}),
                 ...(detail.all_day !== undefined ? { allDay: detail.all_day } : {}),
                 ...(detail.time_zone !== undefined ? { timeZone: detail.time_zone } : {}),
+                ...(detail.join_url !== undefined ? { joinUrl: detail.join_url } : {}),
                 ...(detail.rsvp !== undefined ? { rsvp: detail.rsvp } : {}),
                 ...(detail.attended !== undefined ? { attended: detail.attended } : {}),
               })

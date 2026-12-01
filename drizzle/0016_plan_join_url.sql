@@ -1,0 +1,1 @@
+ALTER TABLE "plan_detail" ADD COLUMN "join_url" text;

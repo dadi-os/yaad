@@ -43,7 +43,7 @@ The kinds (`person`, `place`, `plan`, `task`, `memory`) and the one test for pla
 
 - `person`: `birthday` (`YYYY-MM-DD` or null), `aliases` (array of strings)
 - `place`: `address`, `latitude`, `longitude` (all optional)
-- `plan`: `end_at`, `all_day`, `time_zone`, `rsvp`, `attended` (§3.7)
+- `plan`: `end_at`, `all_day`, `time_zone`, `join_url`, `rsvp`, `attended` (§3.7)
 - `task`: `opens_on`, `closes_at`, `done` (§3.8)
 - `memory`: none — never send `detail` on a memory
 
@@ -225,11 +225,11 @@ Put a short `category` in the properties of `ABOUT` / `PREFERS` / `DISLIKES` edg
 
 Nothing in Yaad repeats on its own. A class that meets twice a week is one plain plan per meeting, each a **session** of its course. You never write sessions one by one:
 
-- **`spawn_plans`** stamps them out from one template: the course (`hub`: its id, or the `temp_id` of the hub you create in this batch), a stable session title (`"CSE 380 lecture"`, `"CSE 380 lab"`), every local date it meets (`dates`, `YYYY-MM-DD`), the local `start_time` and `end_time` (`HH:MM`, 24-hour), and when known the building (`place`) and `room`, `rsvp`, and `time_zone` (only when it meets in another zone). Yaad links each session to the course with `HAS_PLAN` and to the place with `AT_LOCATION {"room": …}`.
+- **`spawn_plans`** stamps them out from one template: the course (`hub`: its id, or the `temp_id` of the hub you create in this batch), a stable session title (`"CSE 380 lecture"`, `"CSE 380 lab"`), every local date it meets (`dates`, `YYYY-MM-DD`), the local `start_time` and `end_time` (`HH:MM`, 24-hour), and when known the building (`place`) and `room`, `rsvp`, `time_zone` (only when it meets in another zone), and `join_url` (when every session is joined at one link). Yaad links each session to the course with `HAS_PLAN` and to the place with `AT_LOCATION {"room": …}`.
 - **List every date.** Walk the calendar week by week from the first meeting to the last, using the utterance's date and weekday as your anchor, and check each date's weekday. Leave out the days it does not meet: holidays, breaks, a stated no-class day. A class that meets only on certain dates lists exactly those dates.
 - **Every spawn has an end.** Spawn through the last day the source gives (the last class day, the term's end). When nothing gives a last day, do not invent one: spawn only the dates the text names, or none, and keep the pattern in the `schedule` facet.
 - **Spawn once.** When you spawn, also store or update the course's `schedule` facet (days, times, first and last date); that facet is how a later pass knows the sessions exist. A course whose `schedule` facet already holds the same pattern has its sessions: never spawn them again (Yaad rejects a session that repeats a live one). Spawn again only for dates the stored sessions do not cover (the next term, an added review session).
-- **`update_plans`** changes stored sessions of a course by date: every session from `from_date` on, up to `to_date` when given. It is the way to move the rest of the term to a new time (`start_time`, `end_time`), change the room (`room`), close sessions that are called off (`close: true`, alone in `set`), answer for them (`rsvp`), or mark how one went (`outcome`). **One session** is `from_date` = `to_date` = its date: "Thursday's lecture is cancelled" (`close: true`), "Ankur missed today's lecture" (`outcome: "missed"`), "Friday's lab moves to 3:00 PM", or what that one meeting covered (`body: "Graph theory review."`). One meeting is never its own new plan.
+- **`update_plans`** changes stored sessions of a course by date: every session from `from_date` on, up to `to_date` when given. It is the way to move the rest of the term to a new time (`start_time`, `end_time`), change the room (`room`) or the call link (`join_url`), close sessions that are called off (`close: true`, alone in `set`), answer for them (`rsvp`), or mark how one went (`outcome`). **One session** is `from_date` = `to_date` = its date: "Thursday's lecture is cancelled" (`close: true`), "Ankur missed today's lecture" (`outcome: "missed"`), "Friday's lab moves to 3:00 PM", or what that one meeting covered (`body: "Graph theory review."`). One meeting is never its own new plan.
 - Something held during a meeting that is its own thing — a quiz or exam in class — is its own item (a task, or a plan at its time), linked from the course with `HAS_ITEM`, not a session.
 
 ---
@@ -325,6 +325,7 @@ A node holds one fact the way a reader asks for it. Facts asked about separately
 - **Lasting facts have `occurred_at` null.** Traits, preferences, allergies, heights, where someone lives, what they study, favorite colors — omit `occurred_at` or send null. Never stamp a lasting fact with the utterance time; doing so makes it look like a dated event and it fades out of recall. A rule or policy that took effect on a date is still a lasting fact: "effective <date>" goes in the body.
 - **Scheduled events are plans, even after they happen.** If the thing had a set time before it happened — an interview, a meeting, an appointment, a call, a reservation — it is a `plan` with `occurred_at` = its start and `detail.end_at` = its end if known, never a dated memory. What was discussed or decided at it are facets or memories linked to that plan (§6.14).
 - **A plan always has `occurred_at`.** Yaad rejects a plan without one: something with no time is a task. An event Ankur attends on a known day whose time is not known or does not exist (a holiday, a trip's days, a party "on Saturday") is `detail.all_day: true` with its date at local midnight (`"2026-10-19T00:00:00-04:00"`) and, for a span of days, `end_at` = the last day at local midnight. Never fill in noon or any other time the source did not give. When the time is implied by something you are given — an exam "during class" and the course's `schedule` facet says it meets 1:00–2:20 PM — use the implied time and say how you got it in the body.
+- **`join_url`** is the address a video call is joined at. When the text gives the link someone clicks to join a plan's call (Teams, Zoom, Google Meet, Webex), put the whole link in `detail.join_url`, however long, as written: https only. It is never a sign-in page, a calendar or booking page, or a link to change the booking; with no join link in the text, leave it out, and leave a stored one alone. A class that meets on one link gives `join_url` once on `spawn_plans`. A changed link is an `update_node` of `join_url` on that plan, or `update_plans` with `set.join_url` for a course's sessions.
 - **`rsvp`, `attended`** are as in the Memory doctrine (Plans): set `rsvp` and `attended` only when the text says so, and leave a stored value alone when the text says nothing about it (Ankur may have set it by hand); a plan Ankur declines stays live. An invite with a time is a plan with `rsvp` absent, and his answer later is an `update_node` of `rsvp` on that same plan, never a second plan. An invite or proposal with no time ("dinner sometime next week") is not a plan: it is a Someday task (§3.8). A plan called off is closed, not marked. **`time_zone`**: the place's IANA zone when it is not Ankur's own (`"America/Chicago"`). A time stated for a place in another zone uses that place's offset: a 10:30 PM reservation in Chicago is `"2026-10-25T22:30:00-05:00"`.
 - **An item's time belongs to the item, never to its hub.** "Exam 1 is Sep 30" dates the Exam 1 item. It does not date the course.
 - **Only Ankur's life is stored; time set aside for a task is a plan `—FOR→` the task** (Memory doctrine, Plans). An agent's routine, time an agent proposes, and someone else's availability are never plans. A course event held at set times for the class — TA office hours, a review session, a lab — is not availability: it is sessions of the course (§2.6), with `rsvp: "no"` when Ankur says he will not go.
@@ -453,7 +454,7 @@ Each operation may contain **only** the keys listed for its `op`. Any extra key 
 | `close_node` | `op`, `node_id`, `reason`, `evidence` | — | anything else |
 | `create_edge` | `op`, `src`, `dst`, `type`, `confidence` | `properties` | `reason`, `title`, `body`, `temp_id` |
 | `close_edge` | `op`, `edge_id`, `reason` | — | anything else |
-| `spawn_plans` | `op`, `temp_id`, `hub`, `title`, `dates`, `start_time` | `body`, `end_time`, `time_zone`, `rsvp`, `place`, `room` | `occurred_at`, `detail`, `kind` |
+| `spawn_plans` | `op`, `temp_id`, `hub`, `title`, `dates`, `start_time` | `body`, `end_time`, `time_zone`, `join_url`, `rsvp`, `place`, `room` | `occurred_at`, `detail`, `kind` |
 | `update_plans` | `op`, `hub`, `from_date`, `set` | `to_date` | `node_id`, `detail`, `title` |
 | `noop` | `op`, `reason` | `node_ids` | anything else |
 
@@ -462,7 +463,7 @@ In particular:
 - `reason` exists **only** on `close_node`, `close_edge`, and `noop`; `node_ids` only on `noop`. Do not explain your other operations — there is no field for it.
 - `evidence` exists **only** on `close_node`, and is required there: the exact words of the utterance that retract or contradict the node (§4.3).
 - `confidence` and `properties` exist **only** on `create_edge`. A node has no confidence.
-- `update_node` must change at least one field. `update_plans` takes an existing course id (never a `temp_id`), local dates as `YYYY-MM-DD`, and a `set` of at least one of `body`, `rsvp`, `attended`, `start_time`, `end_time`, `room`, or `close: true` on its own; a change that matches no session is rejected.
+- `update_node` must change at least one field. `update_plans` takes an existing course id (never a `temp_id`), local dates as `YYYY-MM-DD`, and a `set` of at least one of `body`, `rsvp`, `attended`, `start_time`, `end_time`, `room`, `join_url`, or `close: true` on its own; a change that matches no session is rejected.
 - `spawn_plans` `place` is a place id or a `temp_id` created in this batch, and `room` needs a `place`; `end_time` is after `start_time`.
 
 ### 5.2 Value rules
@@ -473,7 +474,7 @@ In particular:
 - `detail` shapes (send only these keys):
   - person: `{ "birthday"?: "YYYY-MM-DD" | null, "aliases"?: [string] }` — on create, send at least `{}`.
   - place: `{ "address"?: string | null, "latitude"?: number | null, "longitude"?: number | null }`.
-  - plan: `{ "end_at"?: timestamp | null, "all_day"?: boolean, "time_zone"?: IANA zone | null, "rsvp"?: "yes" | "no" | null, "attended"?: boolean | null }` — a plan always has `occurred_at`.
+  - plan: `{ "end_at"?: timestamp | null, "all_day"?: boolean, "time_zone"?: IANA zone | null, "join_url"?: https link | null, "rsvp"?: "yes" | "no" | null, "attended"?: boolean | null }` — a plan always has `occurred_at`.
   - task: `{ "opens_on"?: "YYYY-MM-DD" | null, "closes_at"?: timestamp | null, "done"?: boolean }` — a `closes_at` with no `opens_on` is rejected; never send `occurred_at` on a task.
   - memory: never send `detail`.
 - Operations may appear in any order; Yaad applies creates, then spawns, then updates, then edges, then closes, then bulk session changes.

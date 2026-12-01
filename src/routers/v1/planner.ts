@@ -203,6 +203,7 @@ async function toItems(db: Db, shown: PlanRow[], hubs: Map<string, Hub>): Promis
       end_at: plain.end_at,
       all_day: plain.all_day,
       time_zone: plain.time_zone,
+      join_url: plain.join_url,
       attended: plain.attended,
       place: places.get(plan.id) ?? null,
       hub: hubs.get(plan.id) ?? null,

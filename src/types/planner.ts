@@ -28,6 +28,8 @@ export type PlanItem = {
   all_day: boolean;
   /** IANA zone of the place, when it is not the box's; times stay instants. */
   time_zone: string | null;
+  /** The https address of the plan's video call, for a Join button; null when it is not held on one. */
+  join_url: string | null;
   /** Whether Ankur was there: true attended, false did not; null until he says. */
   attended: boolean | null;
   place: PlanPlace | null;

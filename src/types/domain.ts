@@ -27,6 +27,8 @@ export type PlanDetail = {
   all_day: boolean;
   /** IANA zone of the place when it is not the box's (a Chicago dinner); null otherwise. */
   time_zone: string | null;
+  /** The https address of the plan's video call; null when it is not held on one. */
+  join_url: string | null;
   /** Whether Ankur is going; null until he says. */
   rsvp: Rsvp | null;
   /** Whether Ankur was there: true attended, false did not; null until he says. */

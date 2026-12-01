@@ -176,3 +176,44 @@ test("sessions stay out of the memory graph and recall's walk, and the course's 
   assert.ok(recall.json().nodes.every((n: { kind: string }) => n.kind !== "plan"));
   assert.deepEqual(timeline.json().items.map((item: { hub: { title: string } | null }) => item.hub?.title), ["CSE 380", "CSE 380"]);
 });
+
+const TEAMS = "https://teams.microsoft.com/l/meetup-join/19%3ameeting_abc%40thread.v2/0";
+
+test("join_url is stored per plan on create_node, update_node and spawn_plans, unwrapped, and returned by the planner detail", async () => {
+  await resetGraph(handle.sql);
+  const routed = `https://visit.teams.microsoft.com/webrtc-svc/api/route?JoinWebUrl=${encodeURIComponent(TEAMS)}`;
+  const created = await writes([
+    { op: "create_node", temp_id: "call", kind: "plan", title: "RCPD needs assessment", occurred_at: "2026-12-03T16:10:00.000Z", detail: { end_at: "2026-12-03T17:10:00.000Z", join_url: routed } },
+  ]);
+  const id = created.temp_ids.call;
+  assert.ok(id);
+  const stored = async () => (await handle.db.select().from(planDetail).where(eq(planDetail.nodeId, id)))[0]?.joinUrl;
+  assert.equal(await stored(), TEAMS);
+  await writes([{ op: "update_node", node_id: id, detail: { join_url: "https://zoom.us/j/7" } }]);
+  assert.equal(await stored(), "https://zoom.us/j/7");
+  await writes([{ op: "update_node", node_id: id, detail: { join_url: null } }]);
+  assert.equal(await stored(), null);
+
+  const { hub } = await lectureCourse(["2026-10-27", "2026-10-29"], { join_url: TEAMS });
+  assert.deepEqual((await sessionsOf(hub)).map((row) => row.detail.joinUrl), [TEAMS, TEAMS]);
+});
+
+test("update_plans changes or clears join_url on every matched session, like room", async () => {
+  await resetGraph(handle.sql);
+  const { hub } = await lectureCourse(["2026-10-27", "2026-10-29", "2026-11-03"], { join_url: TEAMS });
+  await writes([{ op: "update_plans", hub, from_date: "2026-10-29", set: { join_url: "https://zoom.us/j/9" } }]);
+  assert.deepEqual((await sessionsOf(hub)).map((row) => row.detail.joinUrl), [TEAMS, "https://zoom.us/j/9", "https://zoom.us/j/9"]);
+  await writes([{ op: "update_plans", hub, from_date: "2026-10-29", set: { join_url: null } }]);
+  assert.deepEqual((await sessionsOf(hub)).map((row) => row.detail.joinUrl), [TEAMS, null, null]);
+});
+
+test("a join_url that is not an https call link is a 422 on every write path", async () => {
+  await resetGraph(handle.sql);
+  const bad = (statusCode: unknown) => (err: unknown) => (err as { statusCode?: number }).statusCode === statusCode;
+  await assert.rejects(
+    () => writes([{ op: "create_node", temp_id: "c", kind: "plan", title: "Call", occurred_at: "2026-12-03T16:10:00.000Z", detail: { join_url: "http://zoom.us/j/1" } }]),
+    bad(422),
+  );
+  const { hub } = await lectureCourse(["2026-10-27"]);
+  await assert.rejects(() => writes([{ op: "update_plans", hub, from_date: "2026-10-27", set: { join_url: "zoom.us/j/1" } }]), bad(422));
+});
