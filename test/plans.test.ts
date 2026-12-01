@@ -4,7 +4,7 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 import { buildApp } from "../src/app.js";
 import { edge, node, nodeHistory, planDetail } from "../src/db/schema.js";
 import { applyOperations } from "../src/ingest/apply.js";
-import { emitOperationsInput, type Operation } from "../src/ingest/operations.js";
+import { emitOperationsInput, operationSchema, type Operation } from "../src/ingest/operations.js";
 import { validateOperations } from "../src/ingest/validate.js";
 import type { Config } from "../src/config.js";
 import { axisVector, insertMemory, insertPlace, mockDwar, openTestDb, resetGraph, testConfig } from "./helpers.js";
@@ -214,6 +214,10 @@ test("a join_url that is not an https call link is a 422 on every write path", a
     () => writes([{ op: "create_node", temp_id: "c", kind: "plan", title: "Call", occurred_at: "2026-12-03T16:10:00.000Z", detail: { join_url: "http://zoom.us/j/1" } }]),
     bad(422),
   );
-  const { hub } = await lectureCourse(["2026-10-27"]);
-  await assert.rejects(() => writes([{ op: "update_plans", hub, from_date: "2026-10-27", set: { join_url: "zoom.us/j/1" } }]), bad(422));
+  const hub = "7b2f6f0e-6f4c-4f0a-9d54-0c3a5d6f1a11";
+  const parsed = (op: Record<string, unknown>) => operationSchema.safeParse(op);
+  assert.equal(parsed({ op: "update_plans", hub, from_date: "2026-10-27", set: { join_url: "zoom.us/j/1" } }).success, false);
+  assert.equal(parsed({ op: "spawn_plans", temp_id: "s", hub, title: "Lecture", dates: ["2026-10-27"], start_time: "10:20", join_url: "http://zoom.us/j/1" }).success, false);
+  const ok = parsed({ op: "update_plans", hub, from_date: "2026-10-27", set: { join_url: `https://visit.teams.microsoft.com/webrtc-svc/api/route?JoinWebUrl=${encodeURIComponent(TEAMS)}` } });
+  assert.ok(ok.success && ok.data.op === "update_plans" && ok.data.set.join_url === TEAMS);
 });
