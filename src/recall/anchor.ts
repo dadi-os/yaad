@@ -1,4 +1,4 @@
-import { and, eq, gt, ilike, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import type { Config } from "../config.js";
 import type { Db, Sql } from "../db/client.js";
 import { annSearch, type AnnHit } from "../db/ann.js";
@@ -27,7 +27,7 @@ export function titleWords(query: string, personWords: Set<string>): string[] {
 }
 
 /**
- * Live plans and tasks whose title contains a {@link titleWords} word of `query`, nearest in time
+ * Live plans and tasks whose title contains a {@link titleWords} word of `query` as a whole word ("uber" never matches "Zuberi"), nearest in time
  * to `now` first (undated last), at most {@link TITLE_ANCHOR_LIMIT}. An event embeds as its bare
  * title, so a query naming it ("advising") can sit nearer a person or memory than the event itself.
  */
@@ -50,7 +50,7 @@ export async function findTitleAnchors(opts: { db: Db; query: string; now: Date 
       and(
         inArray(node.kind, ["plan", "task"]),
         or(isNull(node.expiresAt), gt(node.expiresAt, opts.now)),
-        or(...words.map((word) => ilike(node.title, `%${word}%`))),
+        or(...words.map((word) => sql`${node.title} ~* ${`\\m${word}\\M`}`)),
       ),
     )
     .orderBy(sql`abs(extract(epoch from ${at}) - ${opts.now.getTime() / 1000}) asc nulls last`)
