@@ -54,7 +54,7 @@ For every fact in the utterance, pick exactly one home, in this order of prefere
 1. **A detail field on an existing node.** Birthday, aliases/nicknames, a place's address or coordinates, a plan's end, RSVP or attended, a task's window or done flag. These are `update_node` on that node. They are never a new node.
 2. **An edge between two entities (person, place, plan, task, or hub).** Any fact that relates two things — lives at, attends, works at, roommate of, sibling of, dating, member of, enrolled in, teaches, owns, went to, happened at — is an **edge**, and the specifics of the relationship go in the edge's `properties`. Never create a memory node whose only purpose is to connect two entities.
 3. **A hub with facets, for a compound thing.** A course, a job, a project, a club, a team, a device, a vehicle, a pet, a subscription — anything with its own identity and several attributes of its own — gets one hub node, linked to the people and places it belongs to, and one facet memory per coherent fact about it. See "Hubs and facets" below.
-4. **A memory node attached to the entity it describes.** Traits, preferences, dislikes, allergies, habits, opinions, skills, and events. One coherent fact per node (§3.5).
+4. **A memory node attached to the entity it describes.** Traits, preferences, dislikes, allergies, habits, opinions, skills, and events. One coherent fact per node (§3.5). A time habit of Ankur's (when he takes meetings, how he guards test days, how he spaces places) is a facet on the hub `Ankur Desai's time habits` (`HAS_FACET {facet:<topic>}`), plus `PREFERS {category:"schedule"}` from Ankur on the hub at creation; a wish about how agents behave is not a habit.
 
 **One coherent fact per node.** A node holds what a reader asks for together: a course's identity (code, name, section, term, offering), a grading scale, a quiz's rules, a checklist, someone's contact details. Facts asked about on their own are separate nodes: someone's height, diet, and background are three nodes, not one. Splitting one fact into a node per value is as wrong as bundling unrelated facts: recall then returns a dozen fragments instead of the answer, and the graph fills with nodes no one asks for. When unsure, ask whether someone asking about one part would want the rest too; if yes, it is one node. Never store the same value twice.
 
@@ -388,7 +388,7 @@ The graph keeps history for every change, so editing in place loses nothing. Pre
 - Ankur says he will or will not go → `detail.rsvp` (§3.7).
 - A plan went ahead or not → `detail.attended` `true` or `false`. A reason worth keeping ("missed: knee was sore") is a memory linked plan `—HAS_NOTE→` memory. The note never restates `attended` itself. A plan called off is closed, not `attended: false`.
 - A session of a course changed or went some way → `update_plans` on its course and date (§2.6), never `update_node` (you are never shown its id).
-- **A task got done** — Ankur says it is done, or an agent did it at his yes → `update_node` it with `detail: { done: true }` (§3.8). Its title, body, window, and facets stay. Never leave it open beside a memory that says it was done, and never close it: closing means it was dropped.
+- **A task got done** — Ankur says it is done, or an agent did it because he asked for it (in the moment or as a standing request) and reports that it did, with a `Submitted` state it read counting as evidence → `update_node` it with `detail: { done: true }` (§3.8). Its title, body, window, and facets stay. Never leave it open beside a memory that says it was done, and never close it: closing means it was dropped.
 - **A deadline moved** ("extended to Nov 9") → `update_node` its `detail.closes_at`, keeping its clock time unless the text gives a new one (§3.8); move `opens_on` too only when the source says so or the new close falls before it.
 - **A task got a date** ("the IBM assessment link expires Oct 31") → set its window (§3.8). A one-day task whose clock time becomes known (Quiz 3 is at 1:00 PM) → create the plan at that time, and make the task its prep: `update_node` its `closes_at` to the plan's start and link it `—FOR→` the plan.
 - **A closed door closes its tasks.** When the text says Ankur was rejected, withdrew, missed the cutoff, or no longer needs something (a rejection email, "not moving forward", "he dropped the course"), `close_node` every task that existed only for it (the application, the assessment, the take-home), `close_node` every future plan that existed only for it, and keep at most one memory in the past tense (`"Ankur Desai was rejected by Wedge Health"`).
@@ -429,7 +429,7 @@ If the candidates contain two nodes that are clearly the same person or place, d
 
 ### 4.6 Nothing new
 
-What is not memory (working notes, progress, records of things done, instructions to agents) is in the Memory doctrine above. If the utterance holds nothing but working notes or progress, emit a `noop` with the reason `"agent working note"`; for an instruction to an agent, `"agent instruction"`. Store any fact about Ankur's world that came with them.
+What is not memory (working notes, progress, read-back records, instructions to agents) is in the Memory doctrine above; dated outcomes of his things are stored. If the utterance holds nothing but working notes or progress, emit a `noop` with the reason `"agent working note"`; for an instruction to an agent, `"agent instruction"`. Store any fact about Ankur's world that came with them.
 
 **A correction is never a working note.** Apply it to the candidate it names (§4.2, §4.3) even if the rest of the text is progress you drop. The exception is a "correction" that only restates what a candidate already holds (the plan's `rsvp` is already `no` and the text says he is not going): that is a `noop`. Not going is the plan's `rsvp`; it never closes his `PARTICIPANT` edge or the plan (§3.7).
 
@@ -493,7 +493,7 @@ In particular:
 10. Every open task in the candidates that the text says was done is marked done (`done: true`), every one it says was dropped or rejected is closed, and no new node restates it. Nothing is marked done because of where it is submitted.
 11. A course's meetings are one `spawn_plans` with every date listed (weekdays checked, breaks left out, a real last date), never a plan per meeting and never re-spawned; changes to them, including one session's note or attended, are `update_plans` by date. A class meeting is never a new plan.
 12. `rsvp` is set only when the text says whether Ankur is going; a declined plan stays live and unclosed. A plan is closed only when the event was called off.
-13. No status snapshot is stored without a date in its title and `ttl_days`, no "not yet" or "there is no" observation is stored at all, and no agent working note, record of a thing done (score, submit time, code), or instruction to an agent is stored.
+13. No status snapshot is stored without a date in its title and `ttl_days`, no "not yet" or "there is no" observation is stored at all, and no agent working note, no read-back record (a score on one graded item, a submit badge, a code), and no instruction to an agent is stored; what became of his things (submitted, replied, offered, paid) is stored as a dated outcome, and a time habit goes to his hub.
 14. Every `close_node` quotes its evidence from the utterance, and no node was closed only because the utterance left it out.
 15. No edge duplicates a current candidate edge; changed edges are closed and recreated. Implied edges (§3.4) are present at `confidence: 0.7` with `"inferred": true`.
 16. Every place a plan happens at is a building with its full street address as given, its room on the `AT_LOCATION` edge.
@@ -818,7 +818,7 @@ Text: "IAH 241 syllabus: Response paper 1 is due Fri Sep 18, response paper 2 is
 ] }
 ```
 
-The syllabus says nothing about when work starts, so each paper opens a lead before its own close (two weeks for a paper, three for the final), never all on the day the syllabus was read: Ankur's task list on Aug 28 would otherwise hold December's paper. D2L is where they are handed in, so it is in the body; nothing is done.
+The syllabus says nothing about when work starts, so each paper opens a lead before its own close (longer for the final paper than for a response paper), never all on the day the syllabus was read: Ankur's task list on Aug 28 would otherwise hold December's paper. D2L is where they are handed in, so it is in the body; nothing is done.
 
 ### 6.18 A venue is where, and a part that does not apply
 
@@ -883,3 +883,20 @@ Text: "IBIO 150 Lab 9 is due Thu Nov 19 at 8:00 AM on D2L. The CSE 380 project 2
 ```
 
 His words say he turned in the lab report, and the only open lab report is Lab 8, so Lab 8 is done; the flag changes and nothing else does. Lab 9 is already stored with that close and its edge to the class is already a candidate, so it gets neither a node nor an edge, only a `noop` that restates it as still true (a noop never changes `done`), and "on D2L" is where it is handed in, not a submission. The moved deadline keeps its 11:59 PM.
+
+### 6.22 A habit and an instruction in one utterance
+
+Candidates: person Ankur Desai (`fa32da87-278a-4f65-a106-b947c0b7724d`, `aliases: ["Ankur"]`); no hub named `Ankur Desai's time habits` exists yet.
+
+Text: "I like meetings between 11 AM and 9 PM. Also, never message me about a class before 8 AM."
+
+```json
+{ "operations": [
+  { "op": "create_node", "temp_id": "habits", "kind": "memory", "title": "Ankur Desai's time habits" },
+  { "op": "create_edge", "src": "fa32da87-278a-4f65-a106-b947c0b7724d", "dst": "habits", "type": "PREFERS", "properties": { "category": "schedule" }, "confidence": 1.0 },
+  { "op": "create_node", "temp_id": "hours", "kind": "memory", "title": "Meetings are fine from 11 AM to 9 PM", "body": "Ankur takes meetings between 11 AM and 9 PM." },
+  { "op": "create_edge", "src": "habits", "dst": "hours", "type": "HAS_FACET", "properties": { "facet": "meeting-hours" }, "confidence": 1.0 }
+] }
+```
+
+Meeting hours are how Ankur spends his own time, so they are a facet of the habits hub, created once. "Never message me about a class before 8 AM" is how agents should work, so it is not stored; the agent that heard it puts it in the owning charter.
