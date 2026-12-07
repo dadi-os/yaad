@@ -184,11 +184,31 @@ test("PUT /planner/plans/attended says whether he was there and takes the mark b
   assert.equal(wrongKind.json().error.type, "invalid_request");
 });
 
-test("a plan's RSVP and every other node write have no route: only task done and plan attended are hand writes", async () => {
+test("PUT /planner/plans/rsvp records going before the plan ends, takes it back, and refuses an ended, unknown or non-plan id", async () => {
+  await resetGraph(handle.sql);
+  const future = new Date(Date.now() + 86_400_000);
+  const id = await insertPlan(handle.db, { title: "Talk", embedding: axisVector(dim, 0), occurredAt: future, endAt: new Date(future.getTime() + 3_600_000) });
+  const yes = await call("PUT", "/planner/plans/rsvp", { plan_id: id, rsvp: "yes" });
+  assert.equal(yes.statusCode, 200, yes.body);
+  assert.deepEqual(yes.json(), { plan_id: id, rsvp: "yes" });
+  assert.equal((await call("PUT", "/planner/plans/rsvp", { plan_id: id, rsvp: "yes" })).statusCode, 200);
+  assert.equal((await call("PUT", "/planner/plans/rsvp", { plan_id: id, rsvp: "no" })).json().rsvp, "no");
+  assert.equal((await call("PUT", "/planner/plans/rsvp", { plan_id: id, rsvp: null })).json().rsvp, null);
+  assert.equal((await call("PUT", "/planner/plans/rsvp", { plan_id: id, rsvp: "maybe" })).statusCode, 422);
+  const past = await insertPlan(handle.db, { title: "Old", embedding: axisVector(dim, 1), occurredAt: new Date("2020-01-01T15:00:00.000Z"), endAt: new Date("2020-01-01T16:00:00.000Z"), rsvp: "yes" });
+  const ended = await call("PUT", "/planner/plans/rsvp", { plan_id: past, rsvp: "no" });
+  assert.equal(ended.statusCode, 409);
+  assert.equal(ended.json().error.type, "plan_ended");
+  assert.equal((await call("PUT", "/planner/plans/rsvp", { plan_id: past, rsvp: null })).statusCode, 200);
+  assert.equal((await call("PUT", "/planner/plans/rsvp", { plan_id: "00000000-0000-4000-8000-000000000000", rsvp: "yes" })).statusCode, 404);
+  const task = await insertTask(handle.db, { title: "HW", embedding: axisVector(dim, 2) });
+  assert.equal((await call("PUT", "/planner/plans/rsvp", { plan_id: task, rsvp: "yes" })).statusCode, 422);
+});
+
+test("every other node write has no route: only task done, plan attended and plan rsvp are hand writes", async () => {
   const id = await insertPlan(handle.db, { title: "Talk", embedding: axisVector(dim, 0), occurredAt: new Date("2026-10-21T15:00:00.000Z"), endAt: new Date("2026-10-21T16:00:00.000Z") });
   const app = await buildApp(config, { db: handle.db, sql: handle.sql, dwar: mockDwar({ dimension: dim }) });
   const attempts: Array<[string, string]> = [
-    ["PUT", "/planner/plans/rsvp"],
     ["PUT", "/timeline/rsvp"],
     ["POST", "/nodes"],
     ["PATCH", `/nodes/${id}`],

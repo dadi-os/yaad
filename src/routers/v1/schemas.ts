@@ -188,6 +188,11 @@ export const attendedBody = z
   .object({ plan_id: z.string().uuid(), attended: z.boolean().nullable() })
   .strict();
 
+/** `PUT /planner/plans/rsvp` — Ankur says whether he is going to one plan (`yes` or `no`), or takes the answer back (null). */
+export const rsvpBody = z
+  .object({ plan_id: z.string().uuid(), rsvp: z.enum(RSVPS).nullable() })
+  .strict();
+
 /** `POST /planner/tasks` — the tasks one local day shows (`on`), or the ones with no window (`someday`). */
 export const tasksBody = z
   .object({ on: z.string().date().optional(), someday: z.literal(true).optional() })

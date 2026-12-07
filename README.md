@@ -124,6 +124,7 @@ Observations may set `ttl_days`; expired nodes are filtered from recall/query/in
 | `POST` | `/graph` | live subgraph for the Memory network view |
 | `GET` | `/lint` | read-only report of suspicious live nodes; see Lint |
 | `POST` | `/planner/plans` | every plan touching `{ from, to }`, earliest first; returns `{ items }`; see Planner |
+| `PUT` | `/planner/plans/rsvp` | Ankur says whether he is going: `{ plan_id, rsvp: "yes" \| "no" \| null }`; returns `{ plan_id, rsvp }`; 404 unknown or expired id, 422 not a plan or a bad value, 409 `plan_ended` when setting yes or no on a plan whose end has passed (null, taking it back, is always allowed) |
 | `PUT` | `/planner/plans/attended` | Ankur says whether he was at a plan: `{ plan_id, attended: boolean \| null }`; returns `{ plan_id, attended }`; 404 for an unknown or expired id, 422 for a node that is not a plan |
 | `POST` | `/planner/tasks` | `{ on: "YYYY-MM-DD" }` or `{ someday: true }`; returns `{ items }`; see Tasks |
 | `PUT` | `/planner/tasks/done` | Ankur sets or unsets done by hand: `{ task_id, done: boolean }`; returns `{ task_id, done }`, appends a `done` history row (source `manual`) when the flag changed, and stamps `verified_at` |
@@ -135,7 +136,7 @@ Transitional aliases, to delete once the Thaali and Khisso planner releases are 
 
 ## Planner
 
-Every plan is a stored row, agents write plans only through `POST /ingest`, and the app decides what to show of them: `POST /planner/plans` returns every plan touching `{ from, to }` (an all-day plan covers its day), and the day and week grid, the all-day band, the month and the home tile filter and lay them out themselves. Nothing is hidden: a declined plan is marked by `rsvp`, and a plan called off is closed and absent. Each item: `id`, `title`, `body`, `rsvp`, `start_at`, `end_at`, `all_day`, `time_zone`, `attended`, `place` (`{ id, title, address, room }`), `hub` (`{ id, title }` of the course it is a plan of, or null), `owner` (the plan's agent id, else its source) and its `notes`. Ankur's hand writes are `PUT /planner/plans/attended` and `PUT /planner/tasks/done`; RSVP and everything else change by messaging the plan's agent.
+Every plan is a stored row, agents write plans only through `POST /ingest`, and the app decides what to show of them: `POST /planner/plans` returns every plan touching `{ from, to }` (an all-day plan covers its day), and the day and week grid, the all-day band, the month and the home tile filter and lay them out themselves. Nothing is hidden: a declined plan is marked by `rsvp`, and a plan called off is closed and absent. Each item: `id`, `title`, `body`, `rsvp`, `start_at`, `end_at`, `all_day`, `time_zone`, `attended`, `place` (`{ id, title, address, room }`), `hub` (`{ id, title }` of the course it is a plan of, or null), `owner` (the plan's agent id, else its source) and its `notes`. Ankur's hand writes are `PUT /planner/plans/rsvp`, `PUT /planner/plans/attended` and `PUT /planner/tasks/done`; everything else changes by messaging the plan's agent.
 
 ## Tasks
 

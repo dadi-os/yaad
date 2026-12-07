@@ -5,7 +5,7 @@
  * those done that day or whose window held it) or the ones with no window (`someday`), from stored
  * dates alone. Ankur's only hand writes are here: `PUT /planner/tasks/done` marks a task done or
  * not (appending a `node_history` row when the flag changed, and stamping `verified_at`) and
- * `PUT /planner/plans/attended` says whether he was at a plan. `POST /planner/tasks/verify` restates
+ * `PUT /planner/plans/attended` says whether he was at a plan. `PUT /planner/plans/rsvp` says whether he is going. `POST /planner/tasks/verify` restates
  * tasks as still true, stamping their and their courses' `verified_at`.
  *
  * Transitional aliases serve the routes the apps called before the rename (`POST /timeline` with
@@ -25,7 +25,7 @@ import { localDate } from "../../local-time.js";
 import { toPlanDetail } from "../../serialize.js";
 import type { NodeAuthor } from "../../types/domain.js";
 import { PLAN_EDGE, type Hub, type PlanItem, type PlanNote, type PlanPlace } from "../../types/planner.js";
-import { attendedBody, legacyTimelineBody, parse, plansBody, taskDoneBody, tasksBody, tasksVerifyBody } from "./schemas.js";
+import { attendedBody, rsvpBody, legacyTimelineBody, parse, plansBody, taskDoneBody, tasksBody, tasksVerifyBody } from "./schemas.js";
 
 /** Author recorded in history for the two hand writes Ankur makes in the planner. */
 export const MANUAL: NodeAuthor = { source: "manual", agentId: null };
@@ -75,6 +75,17 @@ export async function registerPlanner(app: FastifyInstance): Promise<void> {
     return { plan_id: body.plan_id, attended: body.attended };
   };
 
+  const markRsvp = async (raw: unknown) => {
+    const body = parse(rsvpBody, raw);
+    await requirePlan(app.db, body.plan_id);
+    const [detail] = await app.db.select({ endAt: planDetail.endAt }).from(planDetail).where(eq(planDetail.nodeId, body.plan_id));
+    if (body.rsvp !== null && detail?.endAt != null && detail.endAt <= new Date()) {
+      throw new YaadError(409, "plan_ended", "a plan that has ended has no going choice; say whether he attended");
+    }
+    await app.db.update(planDetail).set({ rsvp: body.rsvp }).where(eq(planDetail.nodeId, body.plan_id));
+    return { plan_id: body.plan_id, rsvp: body.rsvp };
+  };
+
   app.post("/planner/plans", async (request) => {
     const { rows, hubs } = await readPlans(parse(plansBody, request.body));
     return { items: sortPlans(await toItems(app.db, rows, hubs)) };
@@ -82,6 +93,7 @@ export async function registerPlanner(app: FastifyInstance): Promise<void> {
   app.post("/planner/tasks", async (request) => readTasks(parseTasks(request.body)));
   app.put("/planner/tasks/done", async (request) => markDone(request.body));
   app.put("/planner/plans/attended", async (request) => markAttended(request.body));
+  app.put("/planner/plans/rsvp", async (request) => markRsvp(request.body));
   app.post("/planner/tasks/verify", async (request) => {
     const body = parse(tasksVerifyBody, request.body);
     for (const id of body.node_ids) {
